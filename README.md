@@ -255,13 +255,7 @@ transaction_ner_pipeline/
 
 > **Note:** `datasets/` and `ckpt/` are excluded from the repo (too large). The notebook downloads datasets automatically from the API.
 
----
 
-## Quick Start
-
-1. Clone the repo and open `student_pipeline.ipynb`
-2. Fill in `NAME`, `EMAIL`, `ROLL_NUMBER`, `COLLEGE_NAME` in Cell 1
-3. **Restart Kernel** → **Run All**
 4. After training (~45 min on RTX 4050 6GB), `predictions.json` is auto-generated
 5. The submit cell posts it to the API and prints per-field F1 scores
 
