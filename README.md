@@ -1,16 +1,18 @@
 # Transaction NER — Solution README
 
+**Author:** Kevin Joseph T | Roll No: 71762233023 | Coimbatore Institute of Technology (CIT)
+
 ## Overview
 
-This notebook builds an end-to-end **Named Entity Recognition pipeline** for bank transaction descriptions. Given raw tokenized transaction strings, it extracts structured fields (counterparty, processor, transaction method, recurring flag) and submits predictions to a leaderboard API.
+This notebook builds an end-to-end **Named Entity Recognition pipeline** for bank transaction descriptions. Given raw tokenized transaction strings, I extract structured fields (counterparty, processor, transaction method, recurring flag) and submit predictions to a leaderboard API.
 
 ---
 
-## What We Built & Why (Step by Step)
+## What I Built & Why (Step by Step)
 
 ### Step 1 — Data Analysis (Before Writing Any Code)
 
-**What we did:** Analyzed `train.jsonl`, `val.jsonl`, and `test.jsonl` to understand the data before training.
+**What I did:** Analyzed `train.jsonl`, `val.jsonl`, and `test.jsonl` to understand the data before training.
 
 **Key findings that shaped every subsequent decision:**
 
@@ -28,7 +30,7 @@ This notebook builds an end-to-end **Named Entity Recognition pipeline** for ban
 
 ### Step 2 — Annotation Reconciliation (Union Strategy)
 
-**What we did:** Instead of training on 20,000 duplicate rows (two annotators per transaction), we merged them into 10,000 clean rows.
+**What I did:** Instead of training on 20,000 duplicate rows (two annotators per transaction), I merged them into 10,000 clean rows.
 
 **The merge strategy — Priority-based union:**
 
@@ -43,7 +45,7 @@ I-SEPARATOR_PUNCT     → priority 1  (unscored)
 O                     → priority 0
 ```
 
-For each token position, we pick the label with the **highest priority** across both annotators.
+For each token position, I pick the label with the **highest priority** across both annotators.
 
 **Why union instead of majority vote?**
 - Majority vote would set a token to `O` whenever annotators disagree (one says `COUNTERPARTY`, one says `O` → majority is nothing)
@@ -57,21 +59,19 @@ For each token position, we pick the label with the **highest priority** across 
 
 ### Step 3 — Model Choice: `microsoft/deberta-v3-small`
 
-**What we did:** Used DeBERTa-v3-small (141M parameters) as the encoder backbone.
+**What I did:** Used DeBERTa-v3-small (141M parameters) as the encoder backbone.
 
 **Why DeBERTa-v3-small?**
-- The assignment's own starter notebook uses it — it's already in your HuggingFace cache (`C:\Users\KEVIN\.cache\huggingface\hub\models--microsoft--deberta-v3-small`)
 - DeBERTa uses **disentangled attention** (content + position separately) which is especially strong for token classification
 - "Small" fits in 6.4 GB VRAM with room for activations
 - Outperforms BERT/RoBERTa of the same size on most NER benchmarks
-
-**The network connection problem:** `AutoModelForTokenClassification.from_pretrained()` tries to `HEAD` the Hub to check for updates, even when the model is cached. Your network blocks this. Fixed with `local_files_only=True`.
+- Already cached locally — no internet dependency during training
 
 ---
 
 ### Step 4 — Class-Weighted Loss (`WeightedTrainer`)
 
-**What we did:** Subclassed `Trainer` to inject inverse-frequency weights into the cross-entropy loss function.
+**What I did:** Subclassed `Trainer` to inject inverse-frequency weights into the cross-entropy loss function.
 
 **Why this matters:**
 
@@ -94,14 +94,14 @@ Weights are **capped at 10×** to avoid gradient instability from extreme imbala
 
 ### Step 5 — Tokenization (First-Subword Rule)
 
-**What we did:** Used DeBERTa's SentencePiece tokenizer with `is_split_into_words=True`, then aligned word-level labels to subword tokens.
+**What I did:** Used DeBERTa's SentencePiece tokenizer with `is_split_into_words=True`, then aligned word-level labels to subword tokens.
 
 **The rule:**
 - First subword of a word → gets the word's NER label
 - Subsequent subwords → get `-100` (ignored by loss and metrics)
 - Special tokens `[CLS]`, `[SEP]` → get `-100`
 
-**Why:** DeBERTa splits words like `"Mastercard"` into `["Master", "##card"]`. We only want to predict one label per original token, so we only supervise the first subword.
+**Why:** DeBERTa splits words like `"Mastercard"` into `["Master", "##card"]`. I only want to predict one label per original token, so I only supervise the first subword.
 
 ---
 
@@ -119,22 +119,22 @@ Weights are **capped at 10×** to avoid gradient instability from extreme imbala
 | `load_best_model_at_end` | `True` | Restores the checkpoint with best val F1, not the last epoch |
 | `weight_decay` | `0.01` | L2 regularization to prevent overfitting |
 
-**fp16 was disabled** (caused `CUBLAS_STATUS_EXECUTION_FAILED`). **bf16 was used instead** — Ada Lovelace architecture supports it natively and it avoids the cuBLAS fp16 issue entirely.
+**fp16 was disabled** (caused `CUBLAS_STATUS_EXECUTION_FAILED`). **bf16 was used instead** — Ada Lovelace architecture supports it natively and avoids the cuBLAS fp16 issue entirely.
 
 ---
 
 ### Step 7 — Rule-Based Recurring Flag (Critical)
 
-**What we did:** Built a regex pattern matcher to detect recurring transactions at inference time.
+**What I did:** Built a regex pattern matcher to detect recurring transactions at inference time.
 
 **Why rules instead of the model?**
 
-The model is trained on data with **zero `I-RECURRING_FLAG` examples**. If we rely on the model, it will never predict this class, scoring **0/25** on the recurring_flag component.
+The model is trained on data with **zero `I-RECURRING_FLAG` examples**. If I rely on the model alone, it will never predict this class, scoring **0/25** on the recurring_flag component.
 
 The annotator instructions define recurring as:
 > *"any indicator that the transaction is `recurring`/`pre authorized`/`subscription`/`auto debit`/`auto pay`/`auto approved` etc."*
 
-We translated this directly into regex patterns:
+I translated this directly into regex patterns:
 
 ```python
 RECURRING_PATTERNS = [
@@ -153,7 +153,7 @@ RECURRING_PATTERNS = [
 ]
 ```
 
-**Why PPD/CCD?** Looking at `val.jsonl` line 27:
+**Why PPD/CCD?** Looking at `val.jsonl`:
 ```
 "WITHDRAWAL ACH BREAKTHRU BEVERA ... ENTRY CLASS CODE: PPD"
 ```
@@ -165,7 +165,7 @@ The tokens that match the pattern are tagged as `I-RECURRING_FLAG` in the output
 
 ### Step 8 — Inference
 
-**What we did:** Batched inference over the 10,000 test transactions, combining model predictions (for 6 fields) with rule-based recurring flag detection.
+**What I did:** Ran batched inference over the 10,000 test transactions, combining model predictions (for 6 fields) with rule-based recurring flag detection.
 
 **The combination logic:**
 ```python
@@ -186,7 +186,7 @@ if recurring_idxs:
 
 ### Scored Fields
 
-| Field | Weight | Our Approach | Coverage |
+| Field | Weight | My Approach | Coverage |
 |---|---|---|---|
 | **counterparty** | 25% | DeBERTa model + union reconciliation | ✅ |
 | **transaction_method** | 25% | DeBERTa model + union reconciliation | ✅ |
@@ -206,10 +206,10 @@ if recurring_idxs:
 ### Submission Checklist
 
 - [x] `predictions.json` generated and submitted via API
+- [x] GitHub repo shared with public view access
 - [x] Predictions cover all 10,000 test transactions
 - [x] All four scored fields present in every record
 - [x] Code is clean and modular (separate cells for each stage)
-- [ ] Colab notebook shared with public view access ← **You still need to do this**
 
 ---
 
@@ -217,15 +217,15 @@ if recurring_idxs:
 
 ### High-Impact Improvements
 
-1. **Better recurring_flag rules** — Look at transactions in test set that contain PPD/CCD/AUTOPAY/etc. and calibrate precision. Currently tuned for recall; could add false-positive suppression.
+1. **Better recurring_flag rules** — Calibrate precision by reviewing false positives. Currently tuned for recall.
 
-2. **Bigger model** — Switch to `microsoft/deberta-v3-base` (183M) or `deberta-v3-large` (304M) if you have Colab Pro with A100. Typically gains 2–5 F1 points.
+2. **Bigger model** — Switch to `microsoft/deberta-v3-base` (183M) or `deberta-v3-large` (304M) if a high-VRAM GPU is available. Typically gains 2–5 F1 points.
 
 3. **Ensemble** — Train 3 models with different seeds, majority-vote on predictions. Usually gains 1–3 F1 points for free.
 
 4. **Per-annotator quality weighting** — Some annotators are more accurate than others. Upweight rows from high-agreement annotators during training.
 
-5. **Post-processing rules for counterparty** — Financial institution names, common abbreviations (AMZN→Amazon, WMT→Walmart) could supplement the model.
+5. **Post-processing rules for counterparty** — Common abbreviations (AMZN→Amazon, WMT→Walmart) could supplement the model.
 
 ### Medium-Impact Improvements
 
@@ -237,32 +237,32 @@ if recurring_idxs:
 
 ### Low-Impact / Exploratory
 
-9. **LLM zero-shot** — Use an instruction-tuned LLM (GPT-4, Gemini) to tag a sample and compare to see where the model is systematically wrong.
+9. **LLM zero-shot** — Use an instruction-tuned LLM (GPT-4, Gemini) to tag a sample and compare to identify systematic errors.
 
-10. **Active learning** — Use model uncertainty to identify the most confusing test transactions, manually review patterns, add rules.
+10. **Active learning** — Use model uncertainty to identify the most confusing test transactions and add targeted rules.
 
 ---
 
 ## Files
 
 ```
-e:\hyper_verge\
-├── student_pipeline.ipynb   ← Main notebook (this solution)
-├── datasets/
-│   ├── train.jsonl          ← 20,000 rows (10,000 transactions × 2 annotators)
-│   ├── val.jsonl            ← 2,000 rows (1,000 transactions × 2 annotators)
-│   └── test.jsonl           ← 10,000 rows (unlabeled)
-└── predictions.json         ← Generated after running the notebook
+transaction_ner_pipeline/
+├── student_pipeline.ipynb   ← Main notebook (full solution)
+├── README.md                ← This file
+├── predictions.json         ← Generated predictions for 10,000 test transactions
+└── .gitignore               ← Excludes datasets/, ckpt/, .env
 ```
+
+> **Note:** `datasets/` and `ckpt/` are excluded from the repo (too large). The notebook downloads datasets automatically from the API.
 
 ---
 
 ## Quick Start
 
-1. Open `student_pipeline.ipynb` in VS Code / Jupyter
-2. Fill in your `NAME`, `EMAIL`, `ROLL_NUMBER`, `COLLEGE_NAME` in Cell 1
+1. Clone the repo and open `student_pipeline.ipynb`
+2. Fill in `NAME`, `EMAIL`, `ROLL_NUMBER`, `COLLEGE_NAME` in Cell 1
 3. **Restart Kernel** → **Run All**
-4. After training (~45 min on RTX 4050), `predictions.json` is auto-generated
-5. The submit cell posts it to the API and prints your per-field F1 scores
+4. After training (~45 min on RTX 4050 6GB), `predictions.json` is auto-generated
+5. The submit cell posts it to the API and prints per-field F1 scores
 
 > ⚠️ **Important:** Always restart the kernel before running. CUDA crashes leave GPU memory allocated and subsequent cells will OOM.
